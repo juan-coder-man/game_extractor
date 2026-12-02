@@ -154,27 +154,28 @@ El mismo texto, sin cambios, en las 8 sesiones:
 
 <details>
 <summary>Ver el prompt completo</summary>
-
-```text
-Crea un videojuego arcade 2D jugable en un único archivo HTML autocontenido (con CSS y JavaScript en línea, sin dependencias externas).
-
-Objetivo y duración:
-- La partida debe durar máximo 2 minutos (120 segundos). Incluye un temporizador visible en cuenta regresiva (02:00 a 00:00).
-- El objetivo es sobrevivir o completar la meta antes de que se agote el tiempo o pierdas todas tus vidas.
-
-Mecánica principal ("Extracción bajo presión"):
-- Controlas una nave/dron con las teclas WASD o flechas (y soporte opcional de ratón/táctil).
-- En el escenario aparecen núcleos de energía (objetivos) y drones patrulla o campos de peligro (obstáculos).
-- Recoger un núcleo suma puntos y carga un medidor de extracción (por ejemplo, necesitas 10 núcleos para ganar, o sobrevivir 120 segundos acumulando el máximo puntaje).
-- Tienes 3 vidas. Chocar con un peligro resta 1 vida, otorga 1.5 segundos de invulnerabilidad temporal (parpadeo visual) y reproduce un efecto de sonido simple generado con Web Audio API (sin archivos externos).
-
-Requisitos técnicos y de jugabilidad:
-1. Usa un <canvas> responsivo que se adapte bien a la ventana sin barras de desplazamiento innecesarias.
-2. Incluye estados claros: Pantalla de inicio (con botón "Jugar" e instrucciones breves), HUD en partida (tiempo restante, vidas, núcleos/puntaje) y pantalla de Victoria o Derrota con botón de "Reintentar" inmediato.
-3. Asegúrate de que las colisiones sean justas, el movimiento sea fluido con requestAnimationFrame y delta time, y no haya errores en consola.
-4. Escribe todo el código completo y funcional de principio a fin, sin dejar partes incompletas ni comentarios tipo "// implementar aquí".
-```
-
+<blockquote>
+<p>Crea un videojuego arcade 2D jugable en un único archivo HTML autocontenido (con CSS y JavaScript en línea, sin dependencias externas).</p>
+<p><b>Objetivo y duración:</b></p>
+<ul>
+<li>La partida debe durar máximo 2 minutos (120 segundos). Incluye un temporizador visible en cuenta regresiva (02:00 a 00:00).</li>
+<li>El objetivo es sobrevivir o completar la meta antes de que se agote el tiempo o pierdas todas tus vidas.</li>
+</ul>
+<p><b>Mecánica principal ("Extracción bajo presión"):</b></p>
+<ul>
+<li>Controlas una nave/dron con las teclas WASD o flechas (y soporte opcional de ratón/táctil).</li>
+<li>En el escenario aparecen núcleos de energía (objetivos) y drones patrulla o campos de peligro (obstáculos).</li>
+<li>Recoger un núcleo suma puntos y carga un medidor de extracción (por ejemplo, necesitas 10 núcleos para ganar, o sobrevivir 120 segundos acumulando el máximo puntaje).</li>
+<li>Tienes 3 vidas. Chocar con un peligro resta 1 vida, otorga 1.5 segundos de invulnerabilidad temporal (parpadeo visual) y reproduce un efecto de sonido simple generado con Web Audio API (sin archivos externos).</li>
+</ul>
+<p><b>Requisitos técnicos y de jugabilidad:</b></p>
+<ol>
+<li>Usa un &lt;canvas&gt; responsivo que se adapte bien a la ventana sin barras de desplazamiento innecesarias.</li>
+<li>Incluye estados claros: Pantalla de inicio (con botón "Jugar" e instrucciones breves), HUD en partida (tiempo restante, vidas, núcleos/puntaje) y pantalla de Victoria o Derrota con botón de "Reintentar" inmediato.</li>
+<li>Asegúrate de que las colisiones sean justas, el movimiento sea fluido con requestAnimationFrame y delta time, y no haya errores en consola.</li>
+<li>Escribe todo el código completo y funcional de principio a fin, sin dejar partes incompletas ni comentarios tipo "// implementar aquí".</li>
+</ol>
+</blockquote>
 </details>
 
 ## 📁 Estructura
