@@ -26,7 +26,9 @@ salieron, sin retocar ni una línea.
 
 ## 🕹️ Juega ya
 
-No hay que instalar nada:
+**Online:** pulsa ▶️ en la tabla de clasificación y el juego se abre en tu navegador.
+
+**Sin conexión:** no hay que instalar nada.
 
 1. Descarga el repo (botón verde **Code → Download ZIP**) o clónalo.
 2. Abre cualquier `.html` en tu navegador.
@@ -40,14 +42,14 @@ git clone https://github.com/juan-coder-man/game_extractor.git
 
 | | Juego | Nota | | Tiempo de trabajo | Tokens | Jugar |
 |:---:|---|:---:|---|---:|---:|:---:|
-| 🥇 | **Sonnet 5.5 · Máximo** | **92** | `▰▰▰▰▰▰▰▰▰▱` | 29 min | 6,6 M | [▶️](Game%20-%20Sonnet%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
-| 🥈 | **Opus 5.5 · Máximo** | **90** | `▰▰▰▰▰▰▰▰▰▱` | 35 min | 6,6 M | [▶️](Game%20-%20Opus%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
-| 🥈 | **Fable 5.2 · Máximo** | **90** | `▰▰▰▰▰▰▰▰▰▱` | 55 min | 17,4 M | [▶️](Game%20-%20Fable%205.2%20-%202.%20Max/extraccion-bajo-presion.html) |
-| 4 | Opus 5.5 · Medio | 81 | `▰▰▰▰▰▰▰▰▱▱` | 10 min | 4,9 M | [▶️](Game%20-%20Opus%205.5%20-%201.%20Medio/extraccion.html) |
-| 4 | Haiku 5.5 · Máximo | 81 | `▰▰▰▰▰▰▰▰▱▱` | 16 min | 8,4 M | [▶️](Game%20-%20Haiku%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
-| 6 | Fable 5.2 · Medio | 78 | `▰▰▰▰▰▰▰▰▱▱` | 6 min | 2,3 M | [▶️](Game%20-%20Fable%205.2%20-%201.%20Medio/extraccion-bajo-presion.html) |
-| 7 | Sonnet 5.5 · Medio | 73 | `▰▰▰▰▰▰▰▱▱▱` | 2 min | 0,4 M | [▶️](Game%20-%20Sonnet%205.5%20-%201.%20Medio/extraccion.html) |
-| 8 | Haiku 5.5 · Medio | 58 | `▰▰▰▰▰▰▱▱▱▱` | 2 min | 0,9 M | [▶️](Game%20-%20Haiku%205.5%20-%201.%20Medio/extraccion-bajo-presion.html) |
+| 🥇 | **Sonnet 5.5 · Máximo** | **92** | `▰▰▰▰▰▰▰▰▰▱` | 29 min | 6,6 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Sonnet%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
+| 🥈 | **Opus 5.5 · Máximo** | **90** | `▰▰▰▰▰▰▰▰▰▱` | 35 min | 6,6 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Opus%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
+| 🥈 | **Fable 5.2 · Máximo** | **90** | `▰▰▰▰▰▰▰▰▰▱` | 55 min | 17,4 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Fable%205.2%20-%202.%20Max/extraccion-bajo-presion.html) |
+| 4 | Opus 5.5 · Medio | 81 | `▰▰▰▰▰▰▰▰▱▱` | 10 min | 4,9 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Opus%205.5%20-%201.%20Medio/extraccion.html) |
+| 4 | Haiku 5.5 · Máximo | 81 | `▰▰▰▰▰▰▰▰▱▱` | 16 min | 8,4 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Haiku%205.5%20-%202.%20Max/extraccion-bajo-presion.html) |
+| 6 | Fable 5.2 · Medio | 78 | `▰▰▰▰▰▰▰▰▱▱` | 6 min | 2,3 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Fable%205.2%20-%201.%20Medio/extraccion-bajo-presion.html) |
+| 7 | Sonnet 5.5 · Medio | 73 | `▰▰▰▰▰▰▰▱▱▱` | 2 min | 0,4 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Sonnet%205.5%20-%201.%20Medio/extraccion.html) |
+| 8 | Haiku 5.5 · Medio | 58 | `▰▰▰▰▰▰▱▱▱▱` | 2 min | 0,9 M | [▶️](https://juan-coder-man.github.io/game_extractor/Game%20-%20Haiku%205.5%20-%201.%20Medio/extraccion-bajo-presion.html) |
 
 > 💡 **El dato:** Fable en máximo trabajó 55 minutos y gastó 17 millones de tokens. Sonnet en máximo tardó 29 minutos,
 > usó menos de la mitad… **e hizo el mejor juego.**
