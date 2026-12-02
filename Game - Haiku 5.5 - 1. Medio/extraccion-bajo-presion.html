@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Extracción bajo presión</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #03050c;
+    color: #e6fbff;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  [hidden] { display: none !important; }
+
+  #game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    pointer-events: none;
+  }
+  .hud-block {
+    background: rgba(5, 10, 20, 0.6);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 10px;
+    padding: 6px 12px;
+    min-width: 120px;
+    box-sizing: border-box;
+  }
+  .hud-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    opacity: 0.7;
+    text-transform: uppercase;
+  }
+  .hud-value {
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px #00e5ff;
+  }
+  #lives { color: #ff4d6d; text-shadow: 0 0 8px #ff4d6d; letter-spacing: 2px; }
+  #timer.warn {
+    color: #ff5d5d;
+    text-shadow: 0 0 10px #ff5d5d;
+    animation: pulse 0.5s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+
+  .hud-right { text-align: right; min-width: 170px; }
+  .meter {
+    margin-top: 6px;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(0, 229, 255, 0.15);
+    overflow: hidden;
+  }
+  #meterFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00e5ff, #00ffd5);
+    box-shadow: 0 0 10px #00ffd5;
+    transition: width 0.25s ease-out;
+  }
+  #score { font-size: 11px; letter-spacing: 0.1em; margin-top: 4px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 5, 12, 0.72);
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  .panel {
+    width: 100%;
+    max-width: 540px;
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+    text-align: center;
+    background: rgba(8, 14, 26, 0.94);
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    border-radius: 16px;
+    padding: 26px 22px;
+    box-shadow: 0 0 40px rgba(0, 229, 255, 0.2);
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(24px, 5vw, 38px);
+    letter-spacing: 0.05em;
+    color: #00e5ff;
+    text-shadow: 0 0 14px #00e5ff;
+  }
+  .subtitle { margin: 0 0 16px; font-size: 15px; opacity: 0.9; }
+  .instructions {
+    text-align: left;
+    margin: 0 0 22px;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .instructions li { margin-bottom: 6px; }
+  .instructions b { color: #00ffd5; }
+  .instructions .red { color: #ff6b81; }
+
+  #endTitle { margin: 0 0 10px; font-size: clamp(24px, 5vw, 36px); letter-spacing: 0.05em; }
+  #endTitle.win { color: #00ffd5; text-shadow: 0 0 14px #00ffd5; }
+  #endTitle.lose { color: #ff4d6d; text-shadow: 0 0 14px #ff4d6d; }
+  #endText { margin: 0 0 22px; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+  .btn {
+    font: inherit;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: #03141a;
+    background: linear-gradient(180deg, #00ffd5, #00c2e0);
+    border: none;
+    border-radius: 999px;
+    padding: 12px 40px;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.55);
+    transition: transform 0.1s ease, box-shadow 0.2s ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 0 26px rgba(0, 229, 255, 0.8); }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 3px solid #ffffff; outline-offset: 4px; }
+
+  @media (max-width: 520px) {
+    .hud-block { min-width: 0; padding: 5px 9px; }
+    .hud-value { font-size: 19px; }
+    .hud-right { min-width: 130px; }
+    .instructions { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" aria-label="Juego: Extracción bajo presión"></canvas>
+
+<div id="hud" hidden>
+  <div class="hud-block">
+    <div class="hud-label">Tiempo</div>
+    <div class="hud-value" id="timer">02:00</div>
+  </div>
+  <div class="hud-block">
+    <div class="hud-label">Vidas</div>
+    <div class="hud-value" id="lives">♥♥♥</div>
+  </div>
+  <div class="hud-block hud-right">
+    <div class="hud-label">Núcleos</div>
+    <div class="hud-value"><span id="cores">0</span> / 10</div>
+    <div class="meter"><div id="meterFill"></div></div>
+    <div id="score">PUNTAJE 0</div>
+  </div>
+</div>
+
+<div id="startScreen" class="overlay">
+  <div class="panel">
+    <h1>EXTRACCIÓN BAJO PRESIÓN</h1>
+    <p class="subtitle">Recoge 10 núcleos de energía antes de que se agote el tiempo.</p>
+    <ul class="instructions">
+      <li>Mueve el dron con <b>WASD</b> o las <b>flechas</b>. En ratón o pantalla táctil, arrastra o toca para ir hacia ese punto.</li>
+      <li>Recoge los <b>núcleos cian</b> para sumar puntos y llenar el medidor de extracción.</li>
+      <li>Evita los <b>drones rojos</b> y los <b>campos de peligro</b>. Cada golpe quita una vida y te da 1.5 s de invulnerabilidad.</li>
+      <li>Tienes <b>2 minutos</b> y <b>3 vidas</b>. Pulsa <b>M</b> para silenciar el sonido.</li>
+    </ul>
+    <button id="playBtn" class="btn" type="button">Jugar</button>
+  </div>
+</div>
+
+<div id="endScreen" class="overlay" hidden>
+  <div class="panel">
+    <h1 id="endTitle">MISIÓN FALLIDA</h1>
+    <p id="endText"></p>
+    <button id="retryBtn" class="btn" type="button">Reintentar</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Constantes ----------
+  const W = 960;                 // ancho lógico del campo de juego
+  const H = 540;                 // alto lógico del campo de juego
+  const TOTAL_TIME = 120;        // segundos de partida
+  const CORES_TO_WIN = 10;       // núcleos necesarios para extraer
+  const MAX_LIVES = 3;
+  const INVULN_TIME = 1.5;       // segundos de invulnerabilidad tras un golpe
+  const PLAYER_SPEED = 390;      // px/s lógicos
+  const PLAYER_RADIUS = 12;
+  const MAX_CORES_ON_FIELD = 4;
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const el = {
+    hud: document.getElementById('hud'),
+    timer: document.getElementById('timer'),
+    lives: document.getElementById('lives'),
+    cores: document.getElementById('cores'),
+    meter: document.getElementById('meterFill'),
+    score: document.getElementById('score'),
+    startScreen: document.getElementById('startScreen'),
+    endScreen: document.getElementById('endScreen'),
+    endTitle: document.getElementById('endTitle'),
+    endText: document.getElementById('endText'),
+    playBtn: document.getElementById('playBtn'),
+    retryBtn: document.getElementById('retryBtn')
+  };
+
+  // ---------- Vista (responsive) ----------
+  const view = { scale: 1, ox: 0, oy: 0, cssW: 1, cssH: 1, dpr: 1 };
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const s = Math.min(w / W, h / H);
+    view.scale = s;
+    view.ox = (w - W * s) / 2;
+    view.oy = (h - H * s) / 2;
+    view.cssW = w;
+    view.cssH = h;
+    view.dpr = dpr;
+  }
+
+  // ---------- Utilidades ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pad = n => (n < 10 ? '0' : '') + n;
+
+  // ---------- Audio (Web Audio API, sin archivos externos) ----------
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    } catch (e) {
+      audioCtx = null;
+    }
+  }
+
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!audioCtx || muted) return;
+    try {
+      const t0 = audioCtx.currentTime + (delay || 0);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      gain.gain.setValueAtTime(vol || 0.15, t0);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.05);
+    } catch (e) { /* el audio es opcional */ }
+  }
+
+  const SFX = {
+    hit()     { tone(320, 0.35, 'sawtooth', 0.2, 70); },
+    collect() { tone(660, 0.12, 'square', 0.12, 990); },
+    win()     { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, null, i * 0.12)); },
+    lose()    { tone(220, 0.7, 'triangle', 0.25, 50); }
+  };
+
+  // ---------- Estado de juego ----------
+  let state = 'menu';            // 'menu' | 'playing' | 'over'
+  let player = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: PLAYER_RADIUS };
+  let cores = [];
+  let hazards = [];
+  let particles = [];
+  let timeLeft = TOTAL_TIME;
+  let lives = MAX_LIVES;
+  let coreCount = 0;
+  let invuln = 0;
+  let spawnTimer = 0;
+  let hazardTimer = 0;
+  let elapsed = 0;
+  let shake = 0;
+
+  const pointer = { active: false, x: 0, y: 0 };
+  const heldActions = new Set();
+
+  const stars = Array.from({ length: 70 }, () => ({
+    x: Math.random() * W, y: Math.random() * H, s: 0.4 + Math.random() * 1.6
+  }));
+
+  function scoreNow() {
+    return coreCount * 100 + Math.floor(elapsed) * 5 + lives * 50;
+  }
+
+  // Busca un punto libre dentro del campo, lejos del jugador y de los peligros.
+  function freePoint(margin, r, playerDist) {
+    for (let i = 0; i < 60; i++) {
+      const x = rand(margin, W - margin);
+      const y = rand(margin, H - margin);
+      if (Math.hypot(x - player.x, y - player.y) < playerDist) continue;
+      let ok = true;
+      for (const h of hazards) {
+        if (Math.hypot(x - h.x, y - h.y) < h.r + r + 40) { ok = false; break; }
+      }
+      if (ok) return { x, y };
+    }
+    return null;
+  }
+
+  function addHazard(type) {
+    if (type === 'patrol') {
+      const c = freePoint(60, 16, 170);
+      if (!c) return false;
+      const ang = rand(0, Math.PI);
+      const L = rand(110, 240);
+      const dx = Math.cos(ang) * L;
+      const dy = Math.sin(ang) * L;
+      hazards.push({
+        type: 'patrol',
+        r: 16,
+        x: c.x, y: c.y,
+        ax: clamp(c.x - dx, 30, W - 30), ay: clamp(c.y - dy, 30, H - 30),
+        bx: clamp(c.x + dx, 30, W - 30), by: clamp(c.y + dy, 30, H - 30),
+        t: rand(0, Math.PI * 2),
+        speed: rand(1.0, 1.5)
+      });
+      return true;
+    } else {
+      const r = rand(40, 58);
+      const c = freePoint(r + 10, r, 150);
+      if (!c) return false;
+      hazards.push({ type: 'field', r, x: c.x, y: c.y, phase: rand(0, Math.PI * 2) });
+      return true;
+    }
+  }
+
+  function spawnCore() {
+    const c = freePoint(24, 10, 90);
+    if (!c) return;
+    cores.push({ x: c.x, y: c.y, r: 10, t: rand(0, Math.PI * 2) });
+  }
+
+  function burst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = rand(60, 260);
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: rand(0.4, 0.8),
+        max: 0.8,
+        color
+      });
+    }
+  }
+
+  function resetGame() {
+    player = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: PLAYER_RADIUS };
+    cores = [];
+    hazards = [];
+    particles = [];
+    timeLeft = TOTAL_TIME;
+    lives = MAX_LIVES;
+    coreCount = 0;
+    invuln = 0;
+    spawnTimer = 0;
+    hazardTimer = 0;
+    elapsed = 0;
+    shake = 0;
+    pointer.active = false;
+
+    addHazard('patrol');
+    addHazard('patrol');
+    addHazard('field');
+    for (let i = 0; i < 3; i++) spawnCore();
+  }
+
+  function startGame() {
+    if (state === 'playing') return;   // evita doble inicio (teclado + clic)
+    ensureAudio();
+    resetGame();
+    state = 'playing';
+    el.startScreen.hidden = true;
+    el.endScreen.hidden = true;
+    el.hud.hidden = false;
+  }
+
+  function finish(win, reason) {
+    if (state !== 'playing') return;
+    state = 'over';
+    heldActions.clear();
+    pointer.active = false;
+    if (win) SFX.win(); else SFX.lose();
+    el.endTitle.textContent = win ? '¡EXTRACCIÓN COMPLETADA!' : 'MISIÓN FALLIDA';
+    el.endTitle.className = win ? 'win' : 'lose';
+    el.endText.textContent = reason + '. Núcleos: ' + coreCount + ' / ' + CORES_TO_WIN +
+      '. Puntaje: ' + scoreNow() + '.';
+    el.endScreen.hidden = false;
+    el.retryBtn.focus();
+  }
+
+  function takeHit(h) {
+    lives -= 1;
+    invuln = INVULN_TIME;
+    shake = 0.35;
+    SFX.hit();
+    // Empuje suave para alejar al dron del jugador
+    const dx = player.x - h.x;
+    const dy = player.y - h.y;
+    const d = Math.hypot(dx, dy) || 1;
+    player.vx += (dx / d) * 260;
+    player.vy += (dy / d) * 260;
+    burst(player.x, player.y, '#ff4d6d', 18);
+    if (lives <= 0) {
+      lives = 0;
+      finish(false, 'Te quedaste sin vidas');
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- Entrada ----------
+  const ACTION_KEYS = {
+    w: 'up', arrowup: 'up',
+    s: 'down', arrowdown: 'down',
+    a: 'left', arrowleft: 'left',
+    d: 'right', arrowright: 'right'
+  };
+
+  function keyVector() {
+    const dx = (heldActions.has('right') ? 1 : 0) - (heldActions.has('left') ? 1 : 0);
+    const dy = (heldActions.has('down') ? 1 : 0) - (heldActions.has('up') ? 1 : 0);
+    return { dx, dy };
+  }
+
+  window.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if (ACTION_KEYS[k]) {
+      heldActions.add(ACTION_KEYS[k]);
+      e.preventDefault();
+      return;
+    }
+    if ((k === 'enter' || k === ' ') && state !== 'playing') {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (k === 'm') {
+      muted = !muted;
+    }
+  });
+
+  window.addEventListener('keyup', e => {
+    const k = (e.key || '').toLowerCase();
+    if (ACTION_KEYS[k]) heldActions.delete(ACTION_KEYS[k]);
+  });
+
+  window.addEventListener('blur', () => {
+    heldActions.clear();
+    pointer.active = false;
+  });
+
+  function toWorld(clientX, clientY) {
+    return {
+      x: (clientX - view.ox) / view.scale,
+      y: (clientY - view.oy) / view.scale
+    };
+  }
+
+  function setPointerTarget(e) {
+    const p = toWorld(e.clientX, e.clientY);
+    pointer.x = p.x;
+    pointer.y = p.y;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') return;
+    pointer.active = true;
+    setPointerTarget(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* opcional */ }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (pointer.active) setPointerTarget(e);
+  });
+  const releasePointer = () => { pointer.active = false; };
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+
+  el.playBtn.addEventListener('click', startGame);
+  el.retryBtn.addEventListener('click', startGame);
+
+  // ---------- Actualización ----------
+  function update(dt) {
+    elapsed += dt;
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft <= 0) {
+      finish(coreCount >= CORES_TO_WIN,
+        coreCount >= CORES_TO_WIN ? 'Reuniste los 10 núcleos a tiempo' : 'Se agotó el tiempo');
+      return;
+    }
+
+    // Movimiento: teclado tiene prioridad, luego puntero/táctil
+    let tvx = 0;
+    let tvy = 0;
+    const kv = keyVector();
+    if (kv.dx || kv.dy) {
+      const l = Math.hypot(kv.dx, kv.dy);
+      tvx = (kv.dx / l) * PLAYER_SPEED;
+      tvy = (kv.dy / l) * PLAYER_SPEED;
+    } else if (pointer.active) {
+      const dx = pointer.x - player.x;
+      const dy = pointer.y - player.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 3) {
+        const sp = Math.min(d * 6, PLAYER_SPEED);
+        tvx = (dx / d) * sp;
+        tvy = (dy / d) * sp;
+      }
+    }
+    const k = Math.min(1, dt * 10);
+    player.vx += (tvx - player.vx) * k;
+    player.vy += (tvy - player.vy) * k;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    if (player.x < player.r) { player.x = player.r; player.vx = 0; }
+    if (player.x > W - player.r) { player.x = W - player.r; player.vx = 0; }
+    if (player.y < player.r) { player.y = player.r; player.vy = 0; }
+    if (player.y > H - player.r) { player.y = H - player.r; player.vy = 0; }
+
+    // Dificultad creciente
+    const diff = Math.min(1.8, 1 + elapsed / 200);
+
+    // Peligros: patrullas se mueven por su trayecto; campos son estáticos
+    for (const h of hazards) {
+      if (h.type === 'patrol') {
+        h.t += h.speed * diff * dt;
+        const s = 0.5 + 0.5 * Math.sin(h.t);
+        h.x = h.ax + (h.bx - h.ax) * s;
+        h.y = h.ay + (h.by - h.ay) * s;
+      }
+    }
+
+    // Invulnerabilidad
+    if (invuln > 0) invuln = Math.max(0, invuln - dt);
+
+    // Colisiones con peligros (hitbox reducida para que sean justas)
+    if (invuln <= 0) {
+      for (const h of hazards) {
+        const hitR = player.r + h.r * (h.type === 'patrol' ? 0.8 : 0.85);
+        if (Math.hypot(player.x - h.x, player.y - h.y) < hitR) {
+          if (takeHit(h)) return;
+          break;
+        }
+      }
+    }
+
+    // Núcleos
+    for (let i = cores.length - 1; i >= 0; i--) {
+      const c = cores[i];
+      c.t += dt * 4;
+      if (Math.hypot(player.x - c.x, player.y - c.y) < player.r + c.r + 4) {
+        cores.splice(i, 1);
+        coreCount += 1;
+        burst(c.x, c.y, '#00ffd5', 14);
+        SFX.collect();
+        if (coreCount >= CORES_TO_WIN) {
+          finish(true, 'Reuniste los 10 núcleos a tiempo');
+          return;
+        }
+      }
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      if (cores.length < MAX_CORES_ON_FIELD) spawnCore();
+      spawnTimer = 0.9;
+    }
+
+    // Más peligros con el tiempo
+    hazardTimer += dt;
+    if (hazardTimer >= 13 && hazards.length < 9) {
+      hazardTimer = 0;
+      addHazard(Math.random() < 0.6 ? 'patrol' : 'field');
+    }
+
+    shake = Math.max(0, shake - dt);
+  }
+
+  function updateAmbient(dt) {
+    for (const s of stars) {
+      s.y += s.s * 40 * dt;
+      if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+    }
+    for (const p of particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt;
+    }
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  // ---------- Render ----------
+  function render() {
+    const dpr = view.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#03050c';
+    ctx.fillRect(0, 0, view.cssW, view.cssH);
+
+    ctx.setTransform(dpr * view.scale, 0, 0, dpr * view.scale, dpr * view.ox, dpr * view.oy);
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate(rand(-1, 1) * shake * 18, rand(-1, 1) * shake * 18);
+    }
+
+    // Campo
+    ctx.fillStyle = '#070b18';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 60) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = 0; y <= H; y += 60) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+
+    // Estrellas
+    ctx.fillStyle = '#ffffff';
+    for (const s of stars) {
+      ctx.globalAlpha = 0.25 + 0.35 * s.s / 2;
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+    ctx.globalAlpha = 1;
+
+    // Peligros
+    for (const h of hazards) {
+      if (h.type === 'patrol') {
+        ctx.strokeStyle = 'rgba(255, 80, 100, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(h.ax, h.ay);
+        ctx.lineTo(h.bx, h.by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(elapsed * 2 + h.t);
+        ctx.shadowColor = '#ff3b5c';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ff3b5c';
+        ctx.beginPath();
+        ctx.moveTo(0, -h.r);
+        ctx.lineTo(h.r, 0);
+        ctx.lineTo(0, h.r);
+        ctx.lineTo(-h.r, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#2a0410';
+        ctx.beginPath();
+        ctx.arc(0, 0, h.r * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3 + h.phase);
+        const g = ctx.createRadialGradient(h.x, h.y, h.r * 0.2, h.x, h.y, h.r);
+        g.addColorStop(0, 'rgba(255, 40, 80, 0.04)');
+        g.addColorStop(0.75, 'rgba(255, 40, 80, ' + (0.16 + 0.12 * pulse).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255, 40, 80, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 90, 120, ' + (0.6 + 0.3 * pulse).toFixed(3) + ')';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Núcleos
+    for (const c of cores) {
+      const p = 0.5 + 0.5 * Math.sin(c.t);
+      const r = c.r * (0.9 + 0.2 * p);
+      ctx.shadowColor = '#00ffd5';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#00ffd5';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e6fff9';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Partículas
+    for (const p of particles) {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Jugador (parpadea durante la invulnerabilidad)
+    const blinkOff = invuln > 0 && Math.floor(invuln * 10) % 2 === 0;
+    if (!blinkOff) {
+      const speed = Math.hypot(player.vx, player.vy);
+      const ang = speed > 5 ? Math.atan2(player.vy, player.vx) : -Math.PI / 2;
+      const r = player.r;
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(ang);
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#00e5ff';
+      ctx.beginPath();
+      ctx.moveTo(r * 1.4, 0);
+      ctx.lineTo(-r, r * 0.9);
+      ctx.lineTo(-r * 0.5, 0);
+      ctx.lineTo(-r, -r * 0.9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e6fdff';
+      ctx.beginPath();
+      ctx.arc(r * 0.2, 0, r * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Borde del campo
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, W - 2, H - 2);
+
+    ctx.restore();
+  }
+
+  // ---------- HUD ----------
+  function updateHud() {
+    if (state === 'menu') return;
+    const secs = Math.ceil(timeLeft);
+    el.timer.textContent = pad(Math.floor(secs / 60)) + ':' + pad(secs % 60);
+    el.timer.classList.toggle('warn', state === 'playing' && timeLeft <= 15);
+    el.lives.textContent = '♥'.repeat(lives) + '♡'.repeat(Math.max(0, MAX_LIVES - lives));
+    el.cores.textContent = String(coreCount);
+    el.meter.style.width = (coreCount / CORES_TO_WIN * 100) + '%';
+    el.score.textContent = 'PUNTAJE ' + scoreNow();
+  }
+
+  // ---------- Bucle principal ----------
+  let last = performance.now();
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);   // delta time limitado
+    last = now;
+    if (state === 'playing') update(dt);
+    updateAmbient(dt);
+    render();
+    updateHud();
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

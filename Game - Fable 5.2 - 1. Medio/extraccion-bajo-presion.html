@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Extracción bajo presión</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #070b16;
+    --panel: #0d1426;
+    --line: #22304f;
+    --ink: #e6efff;
+    --dim: #7f8fb3;
+    --cyan: #5ee6ff;
+    --amber: #ffd24a;
+    --red: #ff4d5e;
+    --green: #4dffb0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    overscroll-behavior: none;
+  }
+  canvas#game {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; cursor: crosshair;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; height: 58px;
+    display: flex; align-items: center; gap: 18px;
+    padding: 0 14px;
+    background: linear-gradient(#0b1222f2, #0b1222cc);
+    border-bottom: 1px solid var(--line);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  #hud.hidden { display: none; }
+  .cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .cell.grow { flex: 1; }
+  .lbl { font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
+  .lbl b { color: var(--ink); font-weight: 600; margin-left: 6px; }
+  .val { font-size: 20px; font-weight: 700; line-height: 1; white-space: nowrap; }
+  #hTime { font-family: Consolas, "SF Mono", Menlo, monospace; font-size: 22px; }
+  #hTime.low { color: var(--red); }
+  #hLives span { color: var(--red); margin-right: 3px; }
+  #hLives span.off { color: #2a3654; }
+  #hMeter { display: flex; gap: 3px; height: 12px; max-width: 360px; }
+  #hMeter i {
+    flex: 1; background: #17223d; border-radius: 2px;
+    transition: background .15s, box-shadow .15s;
+  }
+  #hMeter i.on { background: var(--amber); box-shadow: 0 0 8px #ffb30099; }
+  #hMeter.full i.on { background: var(--green); box-shadow: 0 0 8px #4dffb099; }
+  #muteBtn {
+    pointer-events: auto; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 8px;
+    background: #121c34; color: var(--ink); border: 1px solid var(--line);
+    font-size: 16px; line-height: 1; padding: 0;
+  }
+  #muteBtn:hover { border-color: var(--cyan); }
+  #muteBtn.muted { color: #4a5878; text-decoration: line-through; }
+  @media (max-width: 520px) {
+    #hud { gap: 10px; padding: 0 8px; }
+    .val { font-size: 16px; } #hTime { font-size: 18px; }
+    .lbl { font-size: 9px; letter-spacing: .08em; }
+  }
+
+  /* ---------- Pantallas ---------- */
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: #050812b8;
+  }
+  #overlay.hidden { display: none; }
+  .panel {
+    width: 100%; max-width: 500px; max-height: 100%; overflow: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 28px 28px 24px; text-align: center;
+    box-shadow: 0 20px 60px #000a, 0 0 0 1px #5ee6ff14 inset;
+  }
+  .kicker { font-size: 11px; letter-spacing: .28em; color: var(--dim); margin: 0 0 8px; }
+  h1 { margin: 0 0 14px; font-size: clamp(24px, 6vw, 34px); letter-spacing: .02em; line-height: 1.1; }
+  h1.win { color: var(--green); } h1.lose { color: var(--red); } h1.start { color: var(--cyan); }
+  .panel p { margin: 0 0 14px; color: #b9c6e4; font-size: 15px; line-height: 1.5; }
+  ul.how { list-style: none; margin: 0 0 20px; padding: 0; text-align: left; font-size: 14px; line-height: 1.45; color: #b9c6e4; }
+  ul.how li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid #1a2542; }
+  ul.how li:first-child { border-top: 0; }
+  ul.how .ic { flex: 0 0 22px; text-align: center; font-weight: 700; }
+  kbd {
+    display: inline-block; padding: 1px 6px; border: 1px solid #33456f; border-bottom-width: 2px;
+    border-radius: 5px; background: #121c34; color: var(--ink); font: 600 12px Consolas, Menlo, monospace;
+  }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+  .stat { background: #101a31; border: 1px solid #1a2542; border-radius: 10px; padding: 10px 6px; }
+  .stat .n { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 10px; letter-spacing: .12em; color: var(--dim); margin-top: 2px; }
+  .best { font-size: 13px; color: var(--dim); margin: 0 0 18px !important; }
+  #actionBtn {
+    appearance: none; border: 0; cursor: pointer;
+    background: var(--cyan); color: #04121a; font: 700 17px inherit; font-family: inherit;
+    letter-spacing: .06em; padding: 13px 40px; border-radius: 10px;
+    box-shadow: 0 0 24px #5ee6ff55; transition: transform .08s, box-shadow .15s;
+  }
+  #actionBtn:hover { box-shadow: 0 0 34px #5ee6ff99; }
+  #actionBtn:active { transform: scale(.97); }
+  #actionBtn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .hint { margin: 12px 0 0 !important; font-size: 12px !important; color: var(--dim) !important; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="cell"><span class="lbl">TIEMPO</span><span id="hTime" class="val">02:00</span></div>
+  <div class="cell"><span class="lbl">VIDAS</span><span id="hLives" class="val"></span></div>
+  <div class="cell grow">
+    <span class="lbl">EXTRACCIÓN<b id="hCores">0/10</b></span>
+    <div id="hMeter"></div>
+  </div>
+  <div class="cell"><span class="lbl">PUNTOS</span><span id="hScore" class="val">0</span></div>
+  <button id="muteBtn" type="button" title="Sonido (M)" aria-label="Activar o silenciar sonido">♪</button>
+</div>
+
+<div id="overlay">
+  <div class="panel">
+    <div id="panelBody"></div>
+    <button id="actionBtn" type="button">Jugar</button>
+    <p class="hint" id="panelHint"></p>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------- Constantes
+  const GAME_TIME = 120;       // segundos
+  const CORES_NEEDED = 10;
+  const MAX_LIVES = 3;
+  const INVULN_TIME = 1.5;
+  const EXTRACT_HOLD = 1.2;    // segundos dentro de la zona para extraer
+  const TOP = 58;              // alto del HUD (px CSS)
+  const TAU = Math.PI * 2;
+
+  // ---------------------------------------------------------------- DOM
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const hTime = document.getElementById('hTime');
+  const hLives = document.getElementById('hLives');
+  const hCores = document.getElementById('hCores');
+  const hMeter = document.getElementById('hMeter');
+  const hScore = document.getElementById('hScore');
+  const muteBtn = document.getElementById('muteBtn');
+  const overlay = document.getElementById('overlay');
+  const panelBody = document.getElementById('panelBody');
+  const panelHint = document.getElementById('panelHint');
+  const actionBtn = document.getElementById('actionBtn');
+
+  for (let i = 0; i < CORES_NEEDED; i++) hMeter.appendChild(document.createElement('i'));
+  for (let i = 0; i < MAX_LIVES; i++) {
+    const s = document.createElement('span'); s.textContent = '♥'; hLives.appendChild(s);
+  }
+
+  // ---------------------------------------------------------------- Estado
+  let W = 0, H = 0, U = 1, DPR = 1;
+  let state = 'menu';          // 'menu' | 'play' | 'win' | 'lose'
+  let paused = false;
+  let timeLeft = GAME_TIME, lives = MAX_LIVES, cores = 0, score = 0;
+  let combo = 0, comboT = 0, clock = 0, shake = 0, lastBeep = 99;
+  let best = 0;
+  try { best = Number(localStorage.getItem('ebp_best')) || 0; } catch (e) { best = 0; }
+
+  const player = { x: 0, y: 0, vx: 0, vy: 0, ang: -Math.PI / 2, inv: 0 };
+  let drones = [], fields = [], pickups = [], particles = [], stars = [];
+  let zone = null;
+  let banner = { text: '', t: 0 };
+
+  const keys = new Set();
+  const ptr = { active: false, x: 0, y: 0 };
+
+  // ---------------------------------------------------------------- Audio (Web Audio API)
+  let ac = null, master = null, muted = false;
+  function initAudio() {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        ac = new AC();
+        master = ac.createGain();
+        master.gain.value = 0.22;
+        master.connect(ac.destination);
+      } catch (e) { ac = null; return; }
+    }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!ac || muted) return;
+    const t0 = ac.currentTime + (delay || 0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.5, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function noise(dur, vol) {
+    if (!ac || muted) return;
+    const n = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = ac.createBufferSource(), g = ac.createGain();
+    g.gain.value = vol;
+    s.buffer = buf; s.connect(g); g.connect(master); s.start();
+  }
+  const sfx = {
+    pickup(c) { const b = 620 + Math.min(c, 4) * 70; tone(b, 0.09, 'square', 0.28); tone(b * 1.5, 0.14, 'square', 0.28, 0, 0.07); },
+    hit() { tone(220, 0.35, 'sawtooth', 0.6, 55); noise(0.25, 0.5); },
+    ready() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.45, 0, i * 0.09)); },
+    win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'triangle', 0.5, 0, i * 0.11)); },
+    lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'sawtooth', 0.4, f * 0.9, i * 0.16)); },
+    tick() { tone(880, 0.06, 'square', 0.2); },
+    start() { tone(330, 0.1, 'triangle', 0.4); tone(660, 0.16, 'triangle', 0.4, 0, 0.09); }
+  };
+  function setMuted(m) {
+    muted = m;
+    muteBtn.classList.toggle('muted', muted);
+  }
+
+  // ---------------------------------------------------------------- Utilidades
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+  function randPos(pad, avoid) {
+    let x = W / 2, y = TOP + (H - TOP) / 2;
+    const px = Math.min(pad, W / 2 - 1), py = Math.min(pad, (H - TOP) / 2 - 1);
+    for (let i = 0; i < 60; i++) {
+      x = rand(px, W - px);
+      y = rand(TOP + py, H - py);
+      let ok = true;
+      for (const a of avoid) {
+        if (dist(x, y, a.x, a.y) < a.d) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+    return { x, y };
+  }
+  const smallArena = () => W * (H - TOP) < 330000;
+
+  // ---------------------------------------------------------------- Tamaño / responsive
+  function resize() {
+    const nw = Math.max(200, window.innerWidth), nh = Math.max(200, window.innerHeight);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const sx = W ? nw / W : 1;
+    const sy = H ? (nh - TOP) / (H - TOP) : 1;
+    canvas.width = Math.round(nw * DPR);
+    canvas.height = Math.round(nh * DPR);
+    if (W && (sx !== 1 || sy !== 1)) {
+      const fix = o => { o.x *= sx; o.y = TOP + (o.y - TOP) * sy; };
+      fix(player); drones.forEach(fix); fields.forEach(fix); pickups.forEach(fix); particles.forEach(fix);
+      if (zone) fix(zone);
+      ptr.active = false;
+    }
+    W = nw; H = nh;
+    U = clamp(Math.min(W, H - TOP) / 640, 0.55, 1.4);
+    if (!stars.length) {
+      for (let i = 0; i < 90; i++) stars.push({ fx: Math.random(), fy: Math.random(), s: rand(0.5, 1.6), p: rand(0, TAU) });
+    }
+  }
+
+  // ---------------------------------------------------------------- Creación de entidades
+  function spawnDrone(type) {
+    const p = randPos(40 * U, [{ x: player.x, y: player.y, d: 230 * U }]);
+    const a = rand(0, TAU);
+    const sp = droneSpeed();
+    drones.push({ type, x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, spawn: 1.1, rot: rand(0, TAU) });
+  }
+  function droneSpeed() { return Math.min(105 + cores * 7, 180) * U; }
+
+  function newField(delay) {
+    return { x: -999, y: -999, r: 60 * U, phase: 'cool', t: delay, dur: 1 };
+  }
+  function placeField(f) {
+    f.r = rand(52, 84) * U;
+    const avoid = [];
+    if (zone) avoid.push({ x: zone.x, y: zone.y, d: zone.r + f.r + 24 * U });
+    for (const o of fields) if (o !== f && o.phase !== 'cool') avoid.push({ x: o.x, y: o.y, d: o.r + f.r });
+    const p = randPos(f.r * 0.7, avoid);
+    f.x = p.x; f.y = p.y;
+  }
+
+  function spawnPickup() {
+    const avoid = [{ x: player.x, y: player.y, d: 130 * U }];
+    for (const c of pickups) avoid.push({ x: c.x, y: c.y, d: 150 * U });
+    for (const f of fields) if (f.phase !== 'cool') avoid.push({ x: f.x, y: f.y, d: f.r + 26 * U });
+    if (zone) avoid.push({ x: zone.x, y: zone.y, d: zone.r + 30 * U });
+    const p = randPos(34 * U, avoid);
+    pickups.push({ x: p.x, y: p.y, age: 0, ph: rand(0, TAU) });
+  }
+
+  function burst(x, y, color, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), s = rand(0.25, 1) * speed * U;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.35, 0.8), max: 0.8, color, size: rand(1.5, 3.5) * U });
+    }
+  }
+  function floatText(x, y, text, color) {
+    particles.push({ x, y, vx: 0, vy: -46 * U, life: 0.9, max: 0.9, color, text });
+  }
+  function say(text, t) { banner.text = text; banner.t = t || 2.2; }
+
+  // ---------------------------------------------------------------- Flujo de partida
+  function ambientScene() {
+    player.x = W / 2; player.y = TOP + (H - TOP) / 2;
+    drones = []; fields = []; pickups = []; particles = []; zone = null;
+    cores = 0;
+    for (let i = 0; i < 4; i++) spawnDrone('patrol');
+    drones.forEach(d => d.spawn = 0);
+    fields.push(newField(0.5), newField(1.6));
+  }
+
+  function startGame() {
+    if (state === 'play') return;
+    initAudio();
+    state = 'play'; paused = false;
+    timeLeft = GAME_TIME; lives = MAX_LIVES; cores = 0; score = 0;
+    combo = 0; comboT = 0; shake = 0; lastBeep = 99;
+    player.x = W / 2; player.y = TOP + (H - TOP) / 2;
+    player.vx = player.vy = 0; player.ang = -Math.PI / 2; player.inv = 0;
+    drones = []; fields = []; pickups = []; particles = []; zone = null;
+    for (let i = 0; i < 3; i++) spawnDrone('patrol');
+    fields.push(newField(1.5), newField(3));
+    spawnPickup(); spawnPickup();
+    keys.clear(); ptr.active = false;
+    overlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    hudCache = {};
+    say('Recoge ' + CORES_NEEDED + ' núcleos', 2.4);
+    sfx.start();
+    actionBtn.blur();
+  }
+
+  function endGame(win, reason) {
+    state = win ? 'win' : 'lose';
+    paused = false;
+    let bonus = 0;
+    if (win) {
+      bonus = Math.ceil(timeLeft) * 10 + lives * 250;
+      score += bonus;
+      sfx.win();
+    } else {
+      sfx.lose();
+    }
+    const record = score > best;
+    if (record) {
+      best = score;
+      try { localStorage.setItem('ebp_best', String(best)); } catch (e) { /* almacenamiento no disponible */ }
+    }
+    const used = GAME_TIME - Math.max(0, timeLeft);
+    panelBody.innerHTML =
+      '<p class="kicker">' + (win ? 'VICTORIA' : 'DERROTA') + '</p>' +
+      '<h1 class="' + (win ? 'win' : 'lose') + '">' + (win ? 'Extracción completada' : 'Misión fallida') + '</h1>' +
+      '<p>' + reason + '</p>' +
+      '<div class="stats">' +
+        '<div class="stat"><div class="n">' + score + '</div><div class="l">PUNTOS</div></div>' +
+        '<div class="stat"><div class="n">' + cores + '</div><div class="l">NÚCLEOS</div></div>' +
+        '<div class="stat"><div class="n">' + fmtTime(used) + '</div><div class="l">TIEMPO</div></div>' +
+      '</div>' +
+      '<p class="best">' + (win ? 'Bonificación por tiempo y vidas: +' + bonus + ' · ' : '') +
+        (record && score > 0 ? '¡Nuevo récord!' : 'Récord: ' + best) + '</p>';
+    actionBtn.textContent = 'Reintentar';
+    panelHint.innerHTML = 'o pulsa <kbd>Enter</kbd>';
+    overlay.classList.remove('hidden');
+    updateHud();
+    actionBtn.focus();
+  }
+
+  function showMenu() {
+    state = 'menu';
+    panelBody.innerHTML =
+      '<p class="kicker">ARCADE · 2 MINUTOS</p>' +
+      '<h1 class="start">Extracción bajo presión</h1>' +
+      '<ul class="how">' +
+        '<li><span class="ic" style="color:var(--cyan)">▲</span><span>Mueve el dron con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o las flechas. También puedes mantener pulsado el ratón o el dedo para volar hacia ese punto.</span></li>' +
+        '<li><span class="ic" style="color:var(--amber)">◆</span><span>Recoge <b>' + CORES_NEEDED + ' núcleos</b> para cargar el medidor y luego entra en la <b style="color:var(--green)">zona de extracción</b> antes de que el reloj llegue a 00:00.</span></li>' +
+        '<li><span class="ic" style="color:var(--red)">●</span><span>Esquiva drones patrulla y campos de peligro (avisan antes de activarse). Tienes 3 vidas; cada golpe te da 1,5 s de invulnerabilidad.</span></li>' +
+      '</ul>';
+    actionBtn.textContent = 'Jugar';
+    panelHint.innerHTML = '<kbd>P</kbd> pausa · <kbd>M</kbd> sonido' + (best ? ' · Récord: ' + best : '');
+    overlay.classList.remove('hidden');
+    hud.classList.add('hidden');
+  }
+
+  // ---------------------------------------------------------------- HUD
+  let hudCache = {};
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function updateHud() {
+    const t = fmtTime(timeLeft);
+    if (hudCache.t !== t) { hudCache.t = t; hTime.textContent = t; hTime.classList.toggle('low', timeLeft <= 20); }
+    if (hudCache.l !== lives) {
+      hudCache.l = lives;
+      for (let i = 0; i < MAX_LIVES; i++) hLives.children[i].classList.toggle('off', i >= lives);
+    }
+    if (hudCache.c !== cores) {
+      hudCache.c = cores;
+      const shown = Math.min(cores, CORES_NEEDED);
+      hCores.textContent = shown + '/' + CORES_NEEDED;
+      for (let i = 0; i < CORES_NEEDED; i++) hMeter.children[i].classList.toggle('on', i < shown);
+      hMeter.classList.toggle('full', cores >= CORES_NEEDED);
+    }
+    if (hudCache.s !== score) { hudCache.s = score; hScore.textContent = score; }
+  }
+
+  // ---------------------------------------------------------------- Lógica
+  function collectCore(c) {
+    cores++;
+    combo = comboT > 0 ? Math.min(combo + 1, 4) : 0;
+    comboT = 4;
+    const pts = 100 + combo * 25;
+    score += pts;
+    sfx.pickup(combo);
+    burst(c.x, c.y, '#ffd24a', 14, 220);
+    floatText(c.x, c.y - 14 * U, '+' + pts + (combo ? ' x' + (combo + 1) : ''), '#ffd24a');
+
+    // La presión aumenta con cada núcleo
+    const cap = smallArena() ? 5 : 7;
+    const patrols = drones.filter(d => d.type === 'patrol').length;
+    if (cores % 2 === 0 && patrols < cap - 1) spawnDrone('patrol');
+    if (cores === 5) { spawnDrone('hunter'); say('¡Dron cazador detectado!', 2.2); }
+    const wantFields = Math.min(cores >= 7 ? 4 : cores >= 3 ? 3 : 2, smallArena() ? 3 : 4);
+    while (fields.length < wantFields) fields.push(newField(rand(0.5, 1.5)));
+    const sp = droneSpeed();
+    for (const d of drones) {
+      if (d.type !== 'patrol') continue;
+      const cur = Math.hypot(d.vx, d.vy) || 1;
+      d.vx = d.vx / cur * sp; d.vy = d.vy / cur * sp;
+    }
+
+    if (cores === CORES_NEEDED) {
+      const zr = 44 * U;
+      const avoid = [{ x: player.x, y: player.y, d: Math.min(W, H - TOP) * 0.42 }];
+      for (const f of fields) if (f.phase !== 'cool') avoid.push({ x: f.x, y: f.y, d: f.r + zr + 24 * U });
+      const p = randPos(zr + 14 * U, avoid);
+      zone = { x: p.x, y: p.y, r: zr, hold: 0 };
+      say('¡Medidor cargado! Ve a la zona de extracción', 3.2);
+      sfx.ready();
+    }
+  }
+
+  function hurt() {
+    lives--;
+    player.inv = INVULN_TIME;
+    shake = 1;
+    sfx.hit();
+    burst(player.x, player.y, '#ff4d5e', 22, 300);
+    if (lives <= 0) endGame(false, 'Tu dron ha sido destruido.');
+  }
+
+  function update(dt) {
+    clock += dt;
+    const playing = state === 'play';
+
+    // --- partículas
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (!p.text) { p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt; }
+    }
+    if (shake > 0) shake = Math.max(0, shake - dt * 3);
+    if (banner.t > 0) banner.t -= dt;
+
+    // --- campos de peligro (aviso -> activo -> enfriamiento)
+    for (const f of fields) {
+      f.t -= dt;
+      if (f.t > 0) continue;
+      if (f.phase === 'cool') { placeField(f); f.phase = 'warn'; f.t = f.dur = 1.4; }
+      else if (f.phase === 'warn') { f.phase = 'active'; f.t = f.dur = 2.2; }
+      else { f.phase = 'cool'; f.t = f.dur = rand(0.6, 1.8); }
+    }
+
+    // --- drones
+    const dr = 14 * U;
+    for (const d of drones) {
+      if (d.spawn > 0) { d.spawn -= dt; continue; }
+      d.rot += dt * 3;
+      if (d.type === 'hunter' && playing) {
+        const dx = player.x - d.x, dy = player.y - d.y, m = Math.hypot(dx, dy) || 1;
+        const sp = 128 * U, k = 1 - Math.exp(-1.6 * dt);
+        d.vx += (dx / m * sp - d.vx) * k;
+        d.vy += (dy / m * sp - d.vy) * k;
+      }
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.x < dr) { d.x = dr; d.vx = Math.abs(d.vx); }
+      if (d.x > W - dr) { d.x = W - dr; d.vx = -Math.abs(d.vx); }
+      if (d.y < TOP + dr) { d.y = TOP + dr; d.vy = Math.abs(d.vy); }
+      if (d.y > H - dr) { d.y = H - dr; d.vy = -Math.abs(d.vy); }
+    }
+
+    for (const c of pickups) c.age += dt;
+
+    if (!playing) return;
+
+    // --- reloj
+    timeLeft -= dt;
+    if (comboT > 0) comboT -= dt;
+    const whole = Math.ceil(timeLeft);
+    if (whole <= 10 && whole > 0 && whole < lastBeep) { lastBeep = whole; sfx.tick(); }
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      endGame(false, cores >= CORES_NEEDED
+        ? 'Se agotó el tiempo a un paso de la zona de extracción.'
+        : 'Se agotó el tiempo: recogiste ' + cores + ' de ' + CORES_NEEDED + ' núcleos.');
+      return;
+    }
+
+    // --- movimiento del jugador
+    let ix = 0, iy = 0;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) iy -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) iy += 1;
+    let mag = Math.hypot(ix, iy);
+    if (mag > 0) { ix /= mag; iy /= mag; }
+    else if (ptr.active) {
+      const dx = ptr.x - player.x, dy = ptr.y - player.y, m = Math.hypot(dx, dy);
+      if (m > 4) { const f = Math.min(1, m / (48 * U)); ix = dx / m * f; iy = dy / m * f; }
+    }
+    const maxSp = 320 * U;
+    const k = 1 - Math.exp(-11 * dt);
+    player.vx += (ix * maxSp - player.vx) * k;
+    player.vy += (iy * maxSp - player.vy) * k;
+    player.x += player.vx * dt; player.y += player.vy * dt;
+    const pr = 13 * U;
+    if (player.x < pr) { player.x = pr; player.vx = 0; }
+    if (player.x > W - pr) { player.x = W - pr; player.vx = 0; }
+    if (player.y < TOP + pr) { player.y = TOP + pr; player.vy = 0; }
+    if (player.y > H - pr) { player.y = H - pr; player.vy = 0; }
+    const sp = Math.hypot(player.vx, player.vy);
+    if (sp > 30 * U) {
+      let da = Math.atan2(player.vy, player.vx) - player.ang;
+      while (da > Math.PI) da -= TAU;
+      while (da < -Math.PI) da += TAU;
+      player.ang += da * (1 - Math.exp(-16 * dt));
+      if (Math.random() < dt * 40) {
+        particles.push({
+          x: player.x - Math.cos(player.ang) * 12 * U, y: player.y - Math.sin(player.ang) * 12 * U,
+          vx: -player.vx * 0.3 + rand(-20, 20), vy: -player.vy * 0.3 + rand(-20, 20),
+          life: 0.3, max: 0.3, color: '#5ee6ff', size: 2 * U
+        });
+      }
+    }
+    if (player.inv > 0) player.inv -= dt;
+
+    // --- recoger núcleos (radio generoso)
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const c = pickups[i];
+      if (dist(player.x, player.y, c.x, c.y) < 30 * U) {
+        pickups.splice(i, 1);
+        collectCore(c);
+        spawnPickup();
+      }
+    }
+
+    // --- zona de extracción
+    if (zone) {
+      if (dist(player.x, player.y, zone.x, zone.y) < zone.r) {
+        zone.hold += dt;
+        if (zone.hold >= EXTRACT_HOLD) {
+          burst(zone.x, zone.y, '#4dffb0', 40, 380);
+          endGame(true, 'Núcleos asegurados con ' + fmtTime(timeLeft) + ' en el reloj.');
+          return;
+        }
+      } else {
+        zone.hold = Math.max(0, zone.hold - dt * 1.5);
+      }
+    }
+
+    // --- daño (hitbox del jugador más pequeña que su dibujo)
+    if (player.inv <= 0) {
+      const hr = 8 * U;
+      let hitNow = false;
+      for (const d of drones) {
+        if (d.spawn > 0) continue;
+        if (dist(player.x, player.y, d.x, d.y) < hr + 11 * U) { hitNow = true; break; }
+      }
+      if (!hitNow) {
+        for (const f of fields) {
+          if (f.phase === 'active' && dist(player.x, player.y, f.x, f.y) < f.r * 0.9) { hitNow = true; break; }
+        }
+      }
+      if (hitNow) hurt();
+    }
+  }
+
+  // ---------------------------------------------------------------- Dibujo
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#070b16';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (shake > 0) ctx.translate(rand(-1, 1) * shake * 9, rand(-1, 1) * shake * 9);
+
+    // estrellas y rejilla
+    for (const s of stars) {
+      ctx.globalAlpha = 0.25 + 0.25 * Math.sin(clock * 1.5 + s.p);
+      ctx.fillStyle = '#9fb4e6';
+      ctx.fillRect(s.fx * W, TOP + s.fy * (H - TOP), s.s, s.s);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffffff0a';
+    ctx.lineWidth = 1;
+    const g = 52 * U;
+    ctx.beginPath();
+    for (let x = (W / 2) % g; x < W; x += g) { ctx.moveTo(Math.round(x) + 0.5, TOP); ctx.lineTo(Math.round(x) + 0.5, H); }
+    for (let y = TOP + ((H - TOP) / 2) % g; y < H; y += g) { ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); }
+    ctx.stroke();
+
+    // campos de peligro
+    for (const f of fields) {
+      if (f.phase === 'cool') continue;
+      if (f.phase === 'warn') {
+        const prog = 1 - f.t / f.dur;
+        ctx.fillStyle = 'rgba(255,77,94,0.10)';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * prog, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.45 + 0.4 * Math.sin(clock * 18);
+        ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 2;
+        ctx.setLineDash([8 * U, 7 * U]); ctx.lineDashOffset = -clock * 40;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+      } else {
+        const fade = Math.min(1, f.t / 0.25);
+        const grd = ctx.createRadialGradient(f.x, f.y, f.r * 0.1, f.x, f.y, f.r);
+        grd.addColorStop(0, 'rgba(255,77,94,' + (0.5 * fade) + ')');
+        grd.addColorStop(1, 'rgba(255,77,94,' + (0.2 * fade) + ')');
+        ctx.fillStyle = grd;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill();
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = '#ff7a86'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.97 + 0.03 * Math.sin(clock * 20)), 0, TAU); ctx.stroke();
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = clock * 2 + i * TAU / 3;
+          ctx.moveTo(f.x, f.y);
+          ctx.lineTo(f.x + Math.cos(a) * f.r * 0.5 + rand(-6, 6), f.y + Math.sin(a) * f.r * 0.5 + rand(-6, 6));
+          ctx.lineTo(f.x + Math.cos(a + 0.3) * f.r, f.y + Math.sin(a + 0.3) * f.r);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // zona de extracción
+    if (zone) {
+      const pulse = 1 + 0.06 * Math.sin(clock * 5);
+      ctx.fillStyle = 'rgba(77,255,176,0.10)';
+      ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.r * pulse, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#4dffb0'; ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#4dffb0'; ctx.shadowBlur = 14;
+      ctx.setLineDash([12 * U, 8 * U]); ctx.lineDashOffset = clock * 50;
+      ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.r * pulse, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      if (zone.hold > 0) {
+        ctx.lineWidth = 6 * U;
+        ctx.beginPath();
+        ctx.arc(zone.x, zone.y, zone.r * 0.65, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, zone.hold / EXTRACT_HOLD));
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#4dffb0';
+      ctx.font = '700 ' + Math.round(11 * U) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('EXTRACCIÓN', zone.x, zone.y - zone.r - 12 * U);
+    }
+
+    // núcleos
+    for (const c of pickups) {
+      const s = Math.min(1, c.age / 0.25) * (1 + 0.1 * Math.sin(clock * 5 + c.ph));
+      const r = 11 * U * s;
+      ctx.save();
+      ctx.translate(c.x, c.y + Math.sin(clock * 3 + c.ph) * 2 * U);
+      ctx.strokeStyle = 'rgba(255,210,74,0.3)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, TAU); ctx.stroke();
+      ctx.rotate(clock * 1.6 + c.ph);
+      ctx.shadowColor = '#ffb300'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ffd24a';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(r, 0); ctx.lineTo(0, r * 1.25); ctx.lineTo(-r, 0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff6d6';
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.5); ctx.lineTo(r * 0.4, 0); ctx.lineTo(0, r * 0.5); ctx.lineTo(-r * 0.4, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // drones
+    for (const d of drones) {
+      const r = 14 * U;
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      if (d.spawn > 0) {
+        // aparición telegrafiada: todavía no hace daño
+        ctx.globalAlpha = 0.35 + 0.3 * Math.sin(clock * 20);
+        ctx.strokeStyle = d.type === 'hunter' ? '#ff5cf0' : '#ff4d5e';
+        ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, r * (1 + d.spawn), 0, TAU); ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+      if (d.type === 'hunter') {
+        ctx.rotate(Math.atan2(d.vy, d.vx));
+        ctx.shadowColor = '#ff5cf0'; ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ff5cf0';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.25, 0); ctx.lineTo(-r * 0.2, r * 0.45); ctx.lineTo(-r, r); ctx.lineTo(-r * 0.55, 0);
+        ctx.lineTo(-r, -r); ctx.lineTo(-r * 0.2, -r * 0.45); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#2a0626';
+        ctx.beginPath(); ctx.arc(r * 0.2, 0, r * 0.24, 0, TAU); ctx.fill();
+      } else {
+        ctx.shadowColor = '#ff4d5e'; ctx.shadowBlur = 12;
+        ctx.fillStyle = '#ff4d5e';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = d.rot * 0.4 + i * TAU / 6;
+          if (i) ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#2a070c';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffd0d4';
+        ctx.beginPath(); ctx.arc(Math.cos(d.rot) * r * 0.22, Math.sin(d.rot) * r * 0.22, r * 0.17, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // jugador
+    if (state === 'play' || state === 'win') {
+      const r = 14 * U;
+      const blink = player.inv > 0 && Math.floor(player.inv * 14) % 2 === 0;
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      if (player.inv > 0) {
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#5ee6ff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, TAU); ctx.stroke();
+      }
+      ctx.globalAlpha = blink ? 0.2 : 1;
+      ctx.rotate(player.ang);
+      ctx.shadowColor = '#5ee6ff'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#5ee6ff';
+      ctx.beginPath();
+      ctx.moveTo(r * 1.15, 0); ctx.lineTo(-r * 0.85, r * 0.8); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r * 0.85, -r * 0.8);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#04222c';
+      ctx.beginPath(); ctx.arc(r * 0.1, 0, r * 0.25, 0, TAU); ctx.fill();
+      ctx.restore();
+
+      // flecha guía hacia la zona de extracción
+      if (zone && state === 'play') {
+        const dz = dist(player.x, player.y, zone.x, zone.y);
+        if (dz > zone.r + 70 * U) {
+          const a = Math.atan2(zone.y - player.y, zone.x - player.x);
+          ctx.save();
+          ctx.translate(player.x + Math.cos(a) * 34 * U, player.y + Math.sin(a) * 34 * U);
+          ctx.rotate(a);
+          ctx.globalAlpha = 0.6 + 0.3 * Math.sin(clock * 8);
+          ctx.fillStyle = '#4dffb0';
+          ctx.beginPath(); ctx.moveTo(9 * U, 0); ctx.lineTo(-3 * U, 6 * U); ctx.lineTo(-3 * U, -6 * U); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    // partículas y textos flotantes
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of particles) {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      if (p.text) {
+        ctx.font = '700 ' + Math.round(15 * U) + 'px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(p.text, p.x, p.y);
+      } else {
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // mensajes
+    if (state === 'play') {
+      if (banner.t > 0) {
+        ctx.globalAlpha = Math.min(1, banner.t / 0.4);
+        ctx.font = '700 ' + Math.round(clamp(W / 26, 14, 24)) + 'px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#000a';
+        ctx.fillText(banner.text, W / 2 + 1, TOP + 35);
+        ctx.fillStyle = '#e6efff';
+        ctx.fillText(banner.text, W / 2, TOP + 34);
+        ctx.globalAlpha = 1;
+      }
+      if (paused) {
+        ctx.fillStyle = '#050812c0';
+        ctx.fillRect(0, TOP, W, H - TOP);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#e6efff';
+        ctx.font = '700 ' + Math.round(clamp(W / 14, 26, 44)) + 'px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('PAUSA', W / 2, TOP + (H - TOP) / 2 - 14);
+        ctx.fillStyle = '#7f8fb3';
+        ctx.font = '500 15px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('Pulsa P o toca la pantalla para continuar', W / 2, TOP + (H - TOP) / 2 + 26);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Bucle principal
+  let lastT = 0;
+  function frame(t) {
+    // Delta time real, limitado a 0,25 s y repartido en pasos fijos pequeños:
+    // el reloj sigue siendo fiel aunque bajen los FPS y las colisiones no "atraviesan".
+    let acc = Math.min(0.25, Math.max(0, (t - lastT) / 1000));
+    lastT = t;
+    while (acc > 0.0001 && !paused) {
+      const step = Math.min(acc, 1 / 60);
+      update(step);
+      acc -= step;
+    }
+    if (state === 'play') updateHud();
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------------------------------------------------------------- Entrada
+  const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (MOVE_KEYS.has(e.code)) { keys.add(e.code); e.preventDefault(); return; }
+    if (e.code === 'KeyM') { setMuted(!muted); return; }
+    if (state === 'play') {
+      if (e.code === 'KeyP' || e.code === 'Escape') { paused = !paused; e.preventDefault(); }
+      else if (e.code === 'Space') e.preventDefault();
+    } else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !e.repeat) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+  window.addEventListener('keyup', e => { keys.delete(e.code); });
+  window.addEventListener('blur', () => { keys.clear(); ptr.active = false; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'play') paused = true;
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'play') return;
+    if (paused) { paused = false; return; }
+    ptr.active = true; ptr.x = e.clientX; ptr.y = e.clientY;
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ } }
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (ptr.active) { ptr.x = e.clientX; ptr.y = e.clientY; }
+  });
+  const endPtr = () => { ptr.active = false; };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  actionBtn.addEventListener('click', startGame);
+  muteBtn.addEventListener('click', () => { setMuted(!muted); muteBtn.blur(); });
+  window.addEventListener('resize', resize);
+
+  // ---------------------------------------------------------------- Arranque
+  resize();
+  ambientScene();
+  showMenu();
+  requestAnimationFrame(t => { lastT = t; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
