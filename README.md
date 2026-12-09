@@ -1,16 +1,20 @@
 <div align="center">
 
-# 🛸 Extracción bajo presión
+<h1>🛸 Extracción bajo presión</h1>
 
-### 4 IAs · 1 prompt · 8 videojuegos · ¿cuál ganó?
+<h3>4 IAs · 1 prompt · 8 videojuegos · ¿cuál ganó?</h3>
 
-![Haiku 5.5](https://img.shields.io/badge/Haiku_5.5-2_juegos-5b8def?style=for-the-badge)
-![Sonnet 5.5](https://img.shields.io/badge/Sonnet_5.5-2_juegos-f2a33a?style=for-the-badge)
-![Opus 5.5](https://img.shields.io/badge/Opus_5.5-2_juegos-b06cf0?style=for-the-badge)
-![Fable 5.2](https://img.shields.io/badge/Fable_5.2-2_juegos-3ecf8e?style=for-the-badge)
+<p>
+<img src="https://img.shields.io/badge/Haiku_5.5-2_juegos-5b8def?style=for-the-badge" alt="Haiku 5.5">
+<img src="https://img.shields.io/badge/Sonnet_5.5-2_juegos-f2a33a?style=for-the-badge" alt="Sonnet 5.5">
+<img src="https://img.shields.io/badge/Opus_5.5-2_juegos-b06cf0?style=for-the-badge" alt="Opus 5.5">
+<img src="https://img.shields.io/badge/Fable_5.2-2_juegos-3ecf8e?style=for-the-badge" alt="Fable 5.2">
+</p>
 
-![HTML](https://img.shields.io/badge/1_archivo_HTML-sin_dependencias-e34f26?style=flat-square&logo=html5&logoColor=white)
-![Canvas](https://img.shields.io/badge/Canvas_+_Web_Audio-100%25_vanilla_JS-f7df1e?style=flat-square&logo=javascript&logoColor=black)
+<p>
+<img src="https://img.shields.io/badge/1_archivo_HTML-sin_dependencias-e34f26?style=flat-square&logo=html5&logoColor=white" alt="HTML">
+<img src="https://img.shields.io/badge/Canvas_+_Web_Audio-100%25_vanilla_JS-f7df1e?style=flat-square&logo=javascript&logoColor=black" alt="Canvas">
+</p>
 
 <img src="assets/banner.jpg" alt="Los 8 juegos en mosaico" width="820">
 
